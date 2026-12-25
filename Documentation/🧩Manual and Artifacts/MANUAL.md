@@ -37,7 +37,7 @@ The browser reads the file and sends its content as a job. The panel sends no fi
 
 ## What the worker reads in the show
 
-1. A file that starts with the zip signature is unpacked. Each member is read as XML.
+1. The parser unpacks a file that starts with the zip signature. It reads each member as XML.
 2. A `device` element gives the id, manufacturer, model, device name, band and zone.
 3. A `channel` element gives the number, channel name and frequency in kHz.
 
