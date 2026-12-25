@@ -75,6 +75,19 @@ The `IMPORT.file.SHOW` tests find the `apk_wireless_import` package in the sibli
 - MQTT, through the shared runner `apk-plugin-runner` and `apkaudio-contracts`, tag `sdk-v2.5` (`SRC/Cargo.toml:36`).
 - MHz frequencies; ITU band names VHF and UHF for the carrier `band` leaf.
 
+## Self-test, build and dependency contracts
+
+| Item | Contract | Kept by |
+|---|---|---|
+| `APK.audio/System/Protocols/wireless_wwb/outgoing/selftest_run` | the runner answers it with the report of `self_test(depth)`. Checks, all of depth `Own`: `landing_spots_build`, `config_section_still_names_this_module`, `a_job_round_trips_through_the_parser` (a small show; expects 2 channels and 1 skipped channel) | `SRC/src/self_test.rs` |
+| Job packet limit | MQTT maximum packet = `max_job_bytes / 3 * 4 + 64 KiB` | `SRC/src/lib.rs`, `run_job_agent` |
+| Health check timing | every 60 s (start 5 s, start period 20 s), timeout 5 s, 3 retries | `Docker/docker-compose.yml` |
+| Networks | `default` = `workers`; `bus` = external `apk-audio_default` | `Docker/docker-compose.yml` |
+| Image | `worker-wireless-wwb:local`; user `worker`, uid 10001 | `Docker/Dockerfile` |
+| `APK_DEPS_TOKEN` | BuildKit secret `apk_deps_token`, used to fetch the pinned sibling repositories; never a build argument. Not used at run time | `Docker/docker-compose.yml:81`, `Docker/Dockerfile` |
+| Pinned git sources | `apkaudio-wireless-kernel` at rev `235ab6df` of DATATYPE.wireless.CSV | `SRC/Cargo.toml`, `SRC/importer/Cargo.toml` |
+| `IMPORT.file.SHOW/requirements.txt` | pins `apk-wireless-import` at a DATATYPE.wireless.CSV rev; `oaRustCore` is optional | `IMPORT.file.SHOW/requirements.txt` |
+
 ## Names in the source that are not contracts
 
 The source holds these names. Each one is not a contract, for the reason given.
@@ -83,3 +96,11 @@ The source holds these names. Each one is not a contract, for the reason given.
 |---|---|---|
 | `APK.audio/System/Protocols/wireless_test/Device/wireless_test_plan_` | `SRC/src/carriers.rs:257` | test value in unit test code: instance of pattern `APK.audio/System/Protocols/<token>/Device/{key}/{leaf}` |
 | `APK.audio/System/Protocols/wireless_wwb/Device/wireless_wwb_plan_` | `SRC/src/lib.rs:260` | test value in unit test code: instance of pattern `APK.audio/System/Protocols/<token>/Device/{key}/{leaf}` |
+
+## Audit coverage
+
+Audit of 2026-12-24.
+
+Read: `SRC/src/lib.rs` (code), `SRC/src/carriers.rs` (read once; the file is byte-identical in the five wireless repositories), `SRC/src/bin/apk-plugin-health.rs` (identical), `SRC/src/bin/apk-worker-*.rs`, `SRC/agent.toml`, `SRC/config.ini`, `SRC/check.sh`, `display.json`, `Docker/docker-compose.yml`, `Docker/Dockerfile`, `SRC/Cargo.toml`, `SRC/importer/src/lib.rs`, `SRC/src/self_test.rs`, `SRC/importer/Cargo.toml`, `SRC/importer/tests/fixtures.rs`, `IMPORT.file.SHOW/Entry.py` (from line 20), the head and element names of `test_data/venue.shw`.
+
+Not read line by line: the second part of the unit-test module of `SRC/src/lib.rs`, the header of `Entry.py`, `Tests/test_entry.py` (same size as the IAS file, not compared), `Tests/conftest.py` and `requirements.txt` (byte-identical to IAS, read there), `README.md`, `.gitignore`. Not read: `SRC/Cargo.lock`, the rest of `venue.shw` (bulk data).
