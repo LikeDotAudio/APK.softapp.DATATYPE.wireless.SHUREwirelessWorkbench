@@ -1,6 +1,6 @@
 # DATATYPE.wireless.SHUREwirelessWorkbench
 
-> 📑 **Shure Wireless Workbench importer** — reads a WWB show file (`.shw`, plain XML or zipped) and publishes its wireless channels, one record per channel, on the APK.audio bus.
+> 📑 **Shure Wireless Workbench importer** — reads a WWB show file (`.shw`, plain XML or zipped) and returns its wireless channels, one record per channel, as the answer to a job on the APK.audio bus.
 >
 > 📚 **Wiki:** [Documentation/README.md](Documentation/README.md) — principles, architecture, delivery.
 
@@ -30,7 +30,7 @@ The parser is source compiled by somebody else; `SRC/` is the worker crate that 
 ### What the parser does (`SRC/importer/src/lib.rs`)
 
 - `parse_wwb_bytes(bytes, name)` is the door for anything that may be a zip: bytes starting with the zip magic `PK\x03\x04` are unpacked and every member parsed; anything else is read as XML text. A zip that will not open is an error, not an empty show. `parse_wwb_file(path)` reads the file and calls it; `parse_wwb_str(text, name)` parses XML text already in hand. The `classify_wwb_bytes` / `classify_wwb_str` halves do the same without publishing (and are what the unit tests call).
-- The XML is read **by its markup** (a small scanner in `wwb_importer.rs`: tags, CDATA, entities), so a minified show reads like an indented one: a `<device>`'s own children give `manufacturer`, `model`, `device_name`, `band` and `zone`; each `<channel number="n">` gives `channel_name` and `frequency` in kHz.
+- The XML is read **by its markup** (a small scanner in `SRC/importer/src/lib.rs`: tags, CDATA, entities), so a minified show reads like an indented one: a `<device>`'s own children give `manufacturer`, `model`, `device_name`, `band` and `zone`; each `<channel number="n">` gives `channel_name` and `frequency` in kHz.
 - A channel is kept only when its frequency converts to between 100 and 3000 MHz. Nothing is invented: a device that names no manufacturer or model, or a channel with no `number=`, gives `null` for that field (a channel outside any `<device>` has no device fields).
 - The result (`WwbParseResult`: `status`, `source_format` = `Shure_WWB_SHW`, `file_path`, `total_channels`, `channels[]`) is returned, not published: the `wireless_wwb` worker (`SRC/src/lib.rs`) wraps it as `{job_id, ok, result, error}` and answers, not retained, on `APK.audio/System/Protocols/wireless_wwb/incoming/result`.
 - Each channel record: `device_name`, `manufacturer`, `model`, `band`, `channel_number`, `channel_name`, `frequency_mhz`, `zone` — the eight headers the GUI frame `WEB.Frontend-Assets/SRC/FrontEnd/Gui_Frames/3_Data_Migration/3_Wireless_Workbench/Wireless_Workbench_Importer.json` declares for its table.
@@ -94,15 +94,22 @@ wireless kernel's (`apkaudio-wireless-kernel`, DATATYPE.wireless.CSV/SRC/kernel,
 
 ## 🧭 Philosophy
 
-- **One record out, whatever came in.** Four foreign formats feed the Data Migration tab; each importer emits the fields its GUI frame declares as headers (the rule in the `MANAGEMENT.DataMigration/mod.rs` header; the `check.sh datamigration` gate it names is not in the tree today). Here: `WwbChannel` in `wwb_importer.rs` against `Wireless_Workbench_Importer.json`.
+- **One record out, whatever came in.** Four foreign formats feed the Data Migration tab; each importer emits the fields its GUI frame declares as headers (the rule in the `MANAGEMENT.DataMigration/mod.rs` header; the `check.sh datamigration` gate it names is not in the tree today). Here: `WwbChannel` in `SRC/importer/src/lib.rs` against `Wireless_Workbench_Importer.json`.
 - **A stub says so in a constant.** `IMPORT.file.SHOW/Entry.py` sets `STATUS = "live"` only when `oaRustCore.showfile_unpacker` imports, `"unavailable"` otherwise, and a test asserts it. When the Rust unpacker is missing it raises `RuntimeError("Rust Showfile parser required")` instead of unpacking in Python — one implementation, no quiet fallback.
-- **Publish and let go.** The daemon publishes the parse retained and returns; the bus holds the latest import for any tab that opens later. There is no store of imports in this repo.
+- **Answer and let go.** The worker answers the job, unretained. The data-migration daemon that once published the parse retained is retired (LOOSE-datamigration-frames-to-workers). There is no store of imports in this repo.
 
 ---
 
 ## 🗺 Plans
 
 None in this repo. Plans live in `Documentation/🛣Roadmap/roadmap.htm` of the APK.audio repo.
+
+## Manual, contracts and character
+
+- [Operator manual](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/MANUAL.md)
+- [Contracts](Documentation/%F0%9F%A4%9DStandards%20and%20Protocols/CONTRACTS.md)
+- [Character](Documentation/%F0%9F%8F%9BPhilosophy/CHARACTER.md)
+- [Development ideas](Documentation/%F0%9F%92%A1Notes%20and%20Ideas/DEVELOPMENT-IDEAS.md)
 
 <!-- wiki:smoke -->
 **Smoke test** — ✅ PASS 2/2 since 2026-11-12 00:40 EST — [results](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)

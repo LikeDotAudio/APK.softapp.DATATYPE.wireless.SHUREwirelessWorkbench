@@ -1,0 +1,74 @@
+# Contracts: DATATYPE.wireless.SHUREwirelessWorkbench
+
+Each line gives the code that keeps the contract. Paths are relative to this repository.
+
+## MQTT topics
+
+| Topic | Direction | Retained | Payload | Kept by |
+|---|---|---|---|---|
+| `APK.audio/System/Protocols/wireless_wwb/outgoing/job` | subscribe | no | `{job_id, filename?, text? \| content_b64?}` | `SRC/src/lib.rs:6` |
+| `APK.audio/System/Protocols/wireless_wwb/incoming/result` | publish | no | `{schema:1, job_id, tool, ok, result, error, elapsed_ms}` | `SRC/src/lib.rs:7` |
+| `APK.audio/System/Protocols/wireless_wwb/incoming/api` | publish | yes | the worker's self description, written by `apk-plugin-runner` | `SRC/src/lib.rs:105` |
+| `APK.audio/System/Protocols/wireless_wwb/Device/{key}/{leaf}` | publish | no | one topic per leaf, restated every `restate_s` | `SRC/src/carriers.rs:7`/{leaf}} |
+| `APK.audio/Discovery/wireless_wwb/{deviceId}` | publish | per runner | DiscoveryPresence, status `discovered` | `SRC/src/carriers.rs:8` |
+
+The `text` field wins over `content_b64`. A job over `max_job_bytes`, or without a `job_id`, is answered with `ok: false`. The job reader is `read_file_job` in the wireless kernel (DATATYPE.wireless.CSV, `SRC/kernel/src/job.rs`). `tool` is `DATATYPE.wireless.SHUREwirelessWorkbench` (`SRC/src/lib.rs:34`).
+
+## Result document
+
+`result` is `{status, source_format: "Shure_WWB_SHW", file_path, total_channels, skipped_rows, channels[]}`. Each entry is `{device_uid, device_name, manufacturer, model, band, channel_number, channel_name, frequency_mhz, zone}`. The shape is pinned by the test `the_result_shape_is_pinned` (`SRC/src/lib.rs:231`).
+
+## Carrier leaves and identity
+
+Leaves: `name`, `device_class` (`Wireless Transmitter`), `frequency_mhz`, `channel`, `band`, `model`, `manufacturer`, `device`, `zone`, `group`, `source_file` (`SRC/src/carriers.rs:51`). A value the file does not carry is `-`. An empty `band` takes the ITU band of the frequency (`SRC/src/carriers.rs:141`).
+
+`deviceId` is `wireless_wwb:plan:{fnv1a64(unit)}` (`SRC/src/carriers.rs:23`). The unit for this format is: the device id and the channel number. Without an id: file, device name, model, band, channel number, channel name (`SRC/src/lib.rs:62`). An address is never an identity.
+
+## Configuration, `SRC/config.ini` section `[wireless_wwb]`
+
+| Key | Value shipped | Read by |
+|---|---|---|
+| `raise`, `enabled` | `compose`, `true` | `apk-plugin-runner` |
+| `max_job_bytes` | 16777216 | `SRC/src/lib.rs:43` |
+| `restate_s` | 30 | `SRC/src/carriers.rs:224` |
+| `presence_protocols`, `presence_inactive_after_s` | `wireless_wwb`, 90 | runner presence tracker |
+
+The file is compiled into the binary (`SRC/src/lib.rs:37`).
+
+## Environment variables
+
+| Variable | Default | Meaning | Kept by |
+|---|---|---|---|
+| `MQTT_HOST`, `MQTT_PORT` | `broker`, `1883` (from `APK_WORKER_MQTT_HOST`/`PORT`) | broker address | `Docker/docker-compose.yml:46` |
+| `APK_MQTT_USERNAME`, `APK_MQTT_PASSWORD` | empty | broker sign-in | `Docker/docker-compose.yml:48` |
+| `APK_NODE`, `APK_IMAGE_REV`, `APK_POD` | empty, `unstamped`, `POD.workers` | reported in `incoming/api` | `Docker/docker-compose.yml:55` |
+| `APK_TELEMETRY_PORT` | 8228 | telemetry port; 0 turns it off | `SRC/agent.toml:20` |
+
+## HTTP and container
+
+| Item | Value | Kept by |
+|---|---|---|
+| `GET /status`, `GET /telemetry` | 127.0.0.1:8228 inside the container; not published | `SRC/agent.toml:21` |
+| Health check | `apk-plugin-health` | `Docker/docker-compose.yml:60` |
+| Container | `Worker-WIRELESS_WWB`, project `workers`, read-only root, all capabilities dropped | `Docker/docker-compose.yml:28` |
+
+## Input format
+
+| Element | Read | Kept by |
+|---|---|---|
+| zip signature `PK\x03\x04` | unpack, read every member | `SRC/importer/src/lib.rs:42` |
+| `<device>` children | `id`, `manufacturer`, `model`, `device_name`, `band`, `zone` | `SRC/importer/src/lib.rs:243` |
+| `<channel number>` | `channel_name`, `frequency` in kHz, converted to MHz | `SRC/importer/src/lib.rs:260` |
+
+## Library contracts
+
+| Item | What it is | Where |
+|---|---|---|
+| `WwbChannel`, `WwbParseResult` | the parser types; absent values are `None` | `SRC/importer/src/lib.rs:13` |
+| `apkaudio-wireless-kernel` | frequency rule, status word, job envelope; taken by git revision from DATATYPE.wireless.CSV | `SRC/Cargo.toml:9` |
+| `IMPORT.file.SHOW/Entry.py` | `convert_shure_wwb_shw_to_markers(path)` over `oaRustCore.showfile_unpacker` | `IMPORT.file.SHOW/Entry.py:41` |
+
+## Outside standards and shared contracts
+
+- MQTT, through the shared runner `apk-plugin-runner` and `apkaudio-contracts`, tag `sdk-v2.5` (`SRC/Cargo.toml:36`).
+- MHz frequencies; ITU band names VHF and UHF for the carrier `band` leaf.
