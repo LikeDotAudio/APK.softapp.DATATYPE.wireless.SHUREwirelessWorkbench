@@ -74,3 +74,12 @@ The `IMPORT.file.SHOW` tests find the `apk_wireless_import` package in the sibli
 
 - MQTT, through the shared runner `apk-plugin-runner` and `apkaudio-contracts`, tag `sdk-v2.5` (`SRC/Cargo.toml:36`).
 - MHz frequencies; ITU band names VHF and UHF for the carrier `band` leaf.
+
+## Names in the source that are not contracts
+
+The source holds these names. Each one is not a contract, for the reason given.
+
+| Name | File and line | Why |
+|---|---|---|
+| `APK.audio/System/Protocols/wireless_test/Device/wireless_test_plan_` | `SRC/src/carriers.rs:257` | test value in unit test code: instance of pattern `APK.audio/System/Protocols/<token>/Device/{key}/{leaf}` |
+| `APK.audio/System/Protocols/wireless_wwb/Device/wireless_wwb_plan_` | `SRC/src/lib.rs:260` | test value in unit test code: instance of pattern `APK.audio/System/Protocols/<token>/Device/{key}/{leaf}` |
