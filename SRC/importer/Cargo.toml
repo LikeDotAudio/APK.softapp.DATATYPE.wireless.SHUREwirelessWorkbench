@@ -18,7 +18,7 @@ path = "src/lib.rs"
 
 [dependencies]
 apkaudio-wireless-kernel = { git = "https://github.com/LikeDotAudio/APK.softapp.DATATYPE.wireless.CSV", rev = "235ab6df3eaf8cad3d8b5a01bbc01cb9aa0806bb" }
-zip = "0.6"
+zip = { version = "0.6", default-features = false, features = ["deflate"] }
 serde = { version = "1.0", features = ["derive"] }
 
 [dev-dependencies]
